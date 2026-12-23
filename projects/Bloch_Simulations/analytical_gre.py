@@ -4,7 +4,7 @@ Analytical steady-state signal of the spoiled GRE sequence for each tissue (Erns
     S = PD sin(a) (1 - E1) / (1 - cos(a) E1) exp(-TE/T2*),   E1 = exp(-TR/T1)
 
 Assumes a single isochromat, an instantaneous RF pulse with the nominal flip angle (no slice
-profile) and ideal spoiling (no transverse magnetization left before each pulse).
+profile) and ideal spoiling (no transverse magnetisation left before each pulse).
 Sequence parameters and tissues are taken from simulate_gre.py.
 
 Output: one value per tissue, the steady-state signal at TE, in units of PD.
