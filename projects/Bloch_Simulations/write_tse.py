@@ -64,7 +64,7 @@ def main(
         The TSE sequence object.
     """
     fov_x, fov_y = (fov, fov) if isinstance(fov, (int, float)) else fov
-    rise_time = 250e-6
+    rise_time = 600e-6
 
     # Set system limits
     rf_ringdown_time = 100e-6
@@ -72,9 +72,9 @@ def main(
     adc_dead_time = 10e-6
     grad_raster_time = 10e-6  # PyPulseq default
     system = pp.Opts(
-        max_grad=32,
+        max_grad=25,
         grad_unit='mT/m',
-        max_slew=130,
+        max_slew=40,
         slew_unit='T/m/s',
         rf_ringdown_time=rf_ringdown_time,
         rf_dead_time=rf_dead_time,
@@ -116,6 +116,7 @@ def main(
         delay=rf_dead_time,
         use='excitation',
     )
+    rf_ex.delay = rf_dead_time
     gs_ex = pp.make_trapezoid(
         channel='z',
         system=system,
@@ -138,6 +139,7 @@ def main(
         return_gz=True,
         delay=rf_dead_time,
     )
+    rf_ref.delay = rf_dead_time
     gs_ref = pp.make_trapezoid(
         channel='z',
         system=system,
@@ -345,4 +347,4 @@ def main(
 
 
 if __name__ == '__main__':
-    main(plot=True, write_seq=True)
+    main(plot=True, write_seq=True, seq_filename='tse_pypulseq.seq')

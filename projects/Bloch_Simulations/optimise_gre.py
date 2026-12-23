@@ -33,12 +33,12 @@ import matplotlib.pyplot as plt
 import simulate_gre as sg
 from analytical_gre import ernst
 
-TISSUE_A = 'H'  # Tissue names/letter
+TISSUE_A = 'G'  # Tissue names/letter
 TISSUE_B = 'B'
-METRIC = 'efficiency'  # 'contrast' = S_a - S_b; 'efficiency' = |S_a - S_b| / sqrt(TR in s)
+METRIC = 'contrast'  # 'contrast' = S_a - S_b; 'efficiency' = |S_a - S_b| / sqrt(TR in s)
 
 FA_MAX = 90.0  # degrees
-TE_MAX = 20e-3  # s
+TE_MAX = 40e-3  # s
 TR_MAX = 1.0  # s; longer TR also means a longer scan (n_y x TR)
 BLOCH_CHECK = True  # run the full simulation at the current and optimal parameters (about 1 min)
 SETTLE_TOL = 0.01  # dummy TRs: signals within 1% of steady state
@@ -194,13 +194,13 @@ def plot_map(a, b, fa, tr, best: dict[str, Any], current: dict[str, Any], metric
         ax.contour(tr * 1e3, fa, c, levels=[0], colors='k', linewidths=1, linestyles='--')
     ax.contour(tr * 1e3, fa, c, levels=[0.9 * c.max()], colors='w', linewidths=1)  # 90% of best
     ax.plot(best['tr'] * 1e3, best['flip_angle_deg'], 'wo', ms=8, label='Optimal')
-    ax.plot(current['tr'] * 1e3, current['flip_angle_deg'], 'ro', ms=8, label='Current')
+    ax.plot(current['tr'] * 1e3, current['flip_angle_deg'], 'ko', ms=8, label='Current')
     ax.tick_params(labelsize=12)
     ax.set_xscale('log')
     ax.set_xlabel('TR (ms)', fontsize=14)
     ax.set_ylabel('FA (deg)', fontsize=14)
     ax.set_title(f"{name_a.split(':')[0]} vs {name_b.split(':')[0]} (TE = {float(best['te']) * 1e3:g} ms)", fontsize=16, fontweight='bold')
-    ax.legend(fontsize=14, loc='upper left')
+    ax.legend(fontsize=14, loc='upper right')
     ax.grid(visible=True, axis='both', which='both')
     cbar = fig.colorbar(im, ax=ax)
     cbar.set_label('|Sa - Sb| / sqrt(TR)' if metric == 'efficiency' else 'Sa - Sb (PD units)', fontsize=14)
@@ -222,7 +222,7 @@ def plot_approach(curve, n_dummy, q: dict[str, Any], la, lb):
     ax.axvline(n_dummy, color='k', ls=':', lw=1, label=f'{n_dummy} Dummy TRs')
     ax.set_xlim(0, min(curve.shape[1], max(3 * n_dummy, 2 * q['n_y'])))
     ax.set_xlabel('TR no.', fontsize=12)
-    ax.set_ylabel('Signal (PD units)', fontsize=12) # At echo center.
+    ax.set_ylabel('Signal (PD units)', fontsize=12) # At echo centre.
     ax.grid(visible=True, axis='both', which='both')
     fa_deg, tr_ms = float(q['flip_angle_deg']), float(q['tr']) * 1e3
     ax.set_title(f"FA {fa_deg:g} deg, TR {tr_ms:g} ms", fontsize=14, fontweight='bold')

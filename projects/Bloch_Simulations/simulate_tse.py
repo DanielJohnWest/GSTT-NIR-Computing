@@ -16,7 +16,7 @@ Bloch simulation of write_tse.py sequence (turbo spin echo, CPMG echo train).
   other echo pathways are dephased by the crushers. The script checks the CPMG condition.
   Lines are acquired out of k-space order, so they are sorted by ky before the FFT.
 
-T2* is modeled as T2 plus a reversible part T2' (1/T2* = 1/T2 + 1/T2'): each tissue's
+T2* is modelled as T2 plus a reversible part T2' (1/T2* = 1/T2 + 1/T2'): each tissue's
 isochromats get a Lorentzian spread of off-resonance, which a spin echo would refocus.
 Not modelled: B1 errors, diffusion, flow, noise. Relaxation during an RF pulse is applied after it.
 RF pulses stored as a few time points (e.g. block pulses) are resampled onto RF_RASTER.
@@ -55,28 +55,36 @@ N_DUMMY = 0
 # TISSUES: T1, T2, T2s (= T2*) in s, proton density, off-resonance df (Hz), and an ellipse
 # (centre x, centre y, radius x, radius y) in metres. T2s must not exceed T2 (T2s = T2: no T2').
 #
-# T1MES phantom, 1.5 T version (Captur et al., JCMR 2016;18:58):
-# - Tubes A-I: slow IR-SE (T1) / SE (T2) reference values at 1.5 T, 21 +/- 2 degC (Fig. 4A),
-#   in the 3 x 3 layout of Fig. 4A viewed from the feet end (I at top left of the image).
-# - Gel matrix: 1.4 T relaxometer at 22 degC (Table 2), the only published value.
+# T1MES phantom (Captur et al., JCMR 2016;18:58), at 0.55 T:
+# - Tubes A-I in the 3 x 3 layout of Fig. 4A viewed from the feet end (I at top left of the image).
+# - Measured on our 0.55 T scanner, 18 Dec 2026, phantom at ~20 degC, single 10 mm transverse slice
+#   through the middle of the tubes:
+#   - T1: inversion-recovery spin echo, TR 7.5 s, TE 15 ms, 8 TIs (25-3500 ms); fit with a fitted
+#     inversion efficiency, c*|1 - (1+k)exp(-TI/T1) + k exp(-TR/T1)|.
+#   - T2: measured 22 Dec 2026 (phantom ~21 degC, same slice): single-echo spin echo, TR 6 s (long
+#     enough that incomplete T1 recovery is negligible), 8 TEs (15-300 ms), no stimulated echoes;
+#     exponential fit with a constant offset, on echoes above 3x the noise.
+#     The 18 Dec TR 2 s series underestimated B's T2 (TR short for its T1 of 1.4 s).
+#   - T2*: multi-echo gradient echo (3 mm slice, 12 echoes, 4.55-70.55 ms) gave T2* = T2 within the
+#     fit uncertainty in every tube (T2' negligible), so T2s = T2.
+# - Gel matrix: T1 confirmed (~770 ms). T2 is less certain (~110-160 ms across our fits) as the gel
+#   strips are narrow; kept at 150 ms. T2s = T2 as for the tubes.
 # - PD is not published; set to 1. All tubes are on resonance (df = 0).
-# - T2*: our 1.5 T QA protocol, mean of the
-#   2026 sessions. Gel matrix was not measured; its T2* assumes the tubes' mean 1/T2' (7.2 /s).
 # - Geometry measured from 1.5 T scans of the phantom:
 #   bottle 119.7 x 122.0 mm (x by y) with rounded corners (superellipse
 #   power 5.2), tubes 28.0 mm across on a 35.0 mm grid centred in the bottle, not rotated.
 # --------------------------------------------------------------------------
 TISSUES = {
-    'gel matrix':                dict(T1=0.846, T2=0.141, T2s=0.0700, PD=1.0, df=0.0, ellipse=(0.000, 0.000, 0.0599, 0.0610), power=5.2),
-    'I: med. post-GBCA myo':     dict(T1=0.430, T2=0.044, T2s=0.0369, PD=1.0, df=0.0, ellipse=(-0.035, 0.035, 0.014, 0.014)),
-    'F: med. native myo':        dict(T1=1.090, T2=0.048, T2s=0.0391, PD=1.0, df=0.0, ellipse=(0.000, 0.035, 0.014, 0.014)),
-    'C: long post-GBCA blood':   dict(T1=0.458, T2=0.189, T2s=0.0741, PD=1.0, df=0.0, ellipse=(0.035, 0.035, 0.014, 0.014)),
-    'H: long post-GBCA myo':     dict(T1=0.562, T2=0.045, T2s=0.0328, PD=1.0, df=0.0, ellipse=(-0.035, 0.000, 0.014, 0.014)),
-    'E: long native myo':        dict(T1=1.333, T2=0.050, T2s=0.0329, PD=1.0, df=0.0, ellipse=(0.000, 0.000, 0.014, 0.014)),
-    'B: native blood':           dict(T1=1.489, T2=0.243, T2s=0.0754, PD=1.0, df=0.0, ellipse=(0.035, 0.000, 0.014, 0.014)),
-    'G: short post-GBCA myo':    dict(T1=0.300, T2=0.044, T2s=0.0343, PD=1.0, df=0.0, ellipse=(-0.035, -0.035, 0.014, 0.014)),
-    'D: short native myo':       dict(T1=0.803, T2=0.048, T2s=0.0368, PD=1.0, df=0.0, ellipse=(0.000, -0.035, 0.014, 0.014)),
-    'A: short post-GBCA blood':  dict(T1=0.255, T2=0.155, T2s=0.0760, PD=1.0, df=0.0, ellipse=(0.035, -0.035, 0.014, 0.014)),
+    'gel matrix':                dict(T1=0.772, T2=0.1500, T2s=0.1500, PD=1.0, df=0.0, ellipse=(0.000, 0.000, 0.0599, 0.0610), power=5.2),
+    'I: med. post-GBCA myo':     dict(T1=0.444, T2=0.0422, T2s=0.0422, PD=1.0, df=0.0, ellipse=(-0.035, 0.035, 0.014, 0.014)),
+    'F: med. native myo':        dict(T1=0.908, T2=0.0466, T2s=0.0466, PD=1.0, df=0.0, ellipse=(0.000, 0.035, 0.014, 0.014)),
+    'C: long post-GBCA blood':   dict(T1=0.485, T2=0.2026, T2s=0.2026, PD=1.0, df=0.0, ellipse=(0.035, 0.035, 0.014, 0.014)),
+    'H: long post-GBCA myo':     dict(T1=0.594, T2=0.0436, T2s=0.0436, PD=1.0, df=0.0, ellipse=(-0.035, 0.000, 0.014, 0.014)),
+    'E: long native myo':        dict(T1=1.167, T2=0.0471, T2s=0.0471, PD=1.0, df=0.0, ellipse=(0.000, 0.000, 0.014, 0.014)),
+    'B: native blood':           dict(T1=1.398, T2=0.2374, T2s=0.2374, PD=1.0, df=0.0, ellipse=(0.035, 0.000, 0.014, 0.014)),
+    'G: short post-GBCA myo':    dict(T1=0.317, T2=0.0406, T2s=0.0406, PD=1.0, df=0.0, ellipse=(-0.035, -0.035, 0.014, 0.014)),
+    'D: short native myo':       dict(T1=0.772, T2=0.0459, T2s=0.0459, PD=1.0, df=0.0, ellipse=(0.000, -0.035, 0.014, 0.014)),
+    'A: short post-GBCA blood':  dict(T1=0.271, T2=0.1635, T2s=0.1635, PD=1.0, df=0.0, ellipse=(0.035, -0.035, 0.014, 0.014)),
 }
 
 # Isochromats per cycle of the largest crusher/spoiler twist through the slice. Higher = more
@@ -319,7 +327,7 @@ def simulate(seq_params=None, tissues=None, n_dummy=None, plot=True):
     kspace = data.reshape(-1, p['n_x'])[lines]
     img = np.fft.fftshift(np.fft.ifft2(np.fft.ifftshift(kspace)))
 
-    # Effective TE: time from the excitation to the echo that samples the center of k-space.
+    # Effective TE: time from the excitation to the echo that samples the centre of k-space.
     i0 = int(np.argmin(np.abs(kx) + np.abs(ky)))
     t_exc = np.asarray(t_exc)
     te_eff = float(t_adc[i0] - t_exc[t_exc <= t_adc[i0]].max())

@@ -1,9 +1,10 @@
 # Bloch simulations of GRE and TSE sequences
 
 Bloch simulations of PyPulseq gradient-echo (GRE) and
-turbo spin-echo (TSE) sequences on a digital T1MES phantom (1.5 T version), alongside
-textbook analytical solutions for the same sequences and phantom, and optimisers that find
-the sequence parameters giving the most contrast between two tissues.
+turbo spin-echo (TSE) sequences on a digital T1MES phantom at 0.55 T, alongside
+textbook analytical solutions for the same sequences and phantom, optimisers that find
+the sequence parameters giving the most contrast between two tissues, and scripts that
+reconstruct the scanner's raw data and compare it with the simulations.
 
 | File | What it is |
 |---|---|
@@ -14,6 +15,8 @@ the sequence parameters giving the most contrast between two tissues.
 | `optimise_gre.py` | GRE flip angle, TR and TE for the most contrast between two tissues |
 | `optimise_tse.py` | TSE echo train length, echo spacing and TR for the most contrast between two tissues |
 | `write_gre.py`, `write_tse.py` | PyPulseq's example sequences, slightly modified (see below) |
+| `seq15to14.py` | Converts a Pulseq v1.5 `.seq` file to v1.4.2, for interpreters that only read v1.4 |
+| `analysis/` | Raw-data reconstruction of the Pulseq scans and comparison with the simulations |
 | `LICENSE-pypulseq` | PyPulseq's MIT licence, which covers the two PyPulseq-derived files |
 
 ## Requirements
@@ -29,9 +32,13 @@ PyPulseq's `examples/scripts` (GitHub commit a8cb2a8, 29 Oct 2026, MIT licence i
 `LICENSE-pypulseq`); they are not part of the pip package. They have been changed as follows:
 
 - Both take an `n_dummy` argument: the number of dummy TRs (same RF and gradients, no phase
-  encoding, no ADC) played before acquisition, so the magnetisation is in steady state. The
-  defaults reproduce PyPulseq's sequences exactly: 0 for GRE, and 1 for TSE (PyPulseq's TSE
-  example already plays one dummy excitation).
+  encoding, no ADC) played before acquisition, so the magnetisation is in steady state.
+  Defaults: 0 for GRE, and 1 for TSE (PyPulseq's TSE example already plays one dummy
+  excitation).
+- System limits are set for our 0.55 T scanner (25 mT/m, 40 T/m/s), with timings lengthened
+  to fit them: the GRE readout prephaser and slice rephaser last 1.4 ms (1 ms in PyPulseq),
+  and the TSE gradient rise time is 600 us (250 us). The TSE RF pulses start after the RF
+  dead time.
 - `write_tse.py`: the RF and ADC dead times, RF ringdown time and gradient raster time are
   plain variables (same values) rather than read back from the system settings.
 - `write_gre.py`: when run, it writes a `.seq` file for each `main(...)` call at the bottom of
@@ -85,7 +92,7 @@ contrast between two tissues (`TISSUE_A`, `TISSUE_B`; a tube letter is enough), 
 
 1. **Limits.** The shortest TE, echo spacing and TR the sequence can play are found by
    building it with `write_gre`/`write_tse`; upper limits are set at the top of each script
-   (GRE: flip angle up to 90 degrees, TE up to 20 ms, TR up to 1 s; TSE: echo train length
+   (GRE: flip angle up to 90 degrees, TE up to 40 ms, TR up to 1 s; TSE: echo train length
    from `ECHO_TRAINS`, each dividing `n_y`, echo spacing up to 30 ms, TR up to 4 s). The
    refocusing flip angle is fixed at 180 degrees.
 2. **Search.** The steady-state signals come from the analytical models (Ernst equation for
@@ -141,8 +148,71 @@ profile), perfect spoiling and steady state, which the simulations do not.
 
 ## Phantom
 
-T1MES phantom, 1.5 T version (Captur et al., J Cardiovasc Magn Reson 2016;18:58): nine
-tubes in a gel matrix. Tube T1 and T2 are the published 1.5 T reference values. The
-geometry (bottle, tube size and spacing) and the T2* values were measured on our own
-1.5 T scanner; proton density is not published and is set to 1. Details are in the
-comments above `TISSUES` in each script.
+T1MES phantom (Captur et al., J Cardiovasc Magn Reson 2016;18:58): nine tubes in a gel matrix,
+with relaxation times measured on our 0.55 T scanner:
+
+- T1: inversion-recovery spin echo (TR 7.5 s, 8 TIs from 25 to 3500 ms), fitted with an
+  inversion-efficiency term.
+- T2: single-echo spin echo (TR 6 s, 8 TEs from 15 to 300 ms). A TR of 6 s is needed: with
+  TR 2 s, the longest-T1 tube (B, T1 1.4 s) recovers less at long TE and its T2 is
+  underestimated by about 5%.
+- T2*: multi-echo gradient echo; T2* = T2 within the measurement accuracy in every tube, so
+  the simulations set T2* = T2.
+
+The geometry (bottle, tube size and spacing) was measured from scans of the phantom; proton
+density is not published and is set to 1. Details are in the comments above `TISSUES` in each
+script. Repeat measurements on different days agreed to about 2%.
+
+## Converting to Pulseq v1.4
+
+Some scanner interpreters only read Pulseq v1.4 files, while PyPulseq 1.5 writes v1.5:
+
+```bash
+python seq15to14.py gre_pypulseq.seq            # writes gre_pypulseq_v14.seq
+```
+
+Only the file format changes; the sequence is identical. The script refuses to convert a file
+that uses a v1.5-only feature.
+
+## Comparing with Scanner Data (`analysis/`)
+
+Scripts to reconstruct the Pulseq scans from the Siemens raw data (`.dat`) and compare them
+with the simulations. They need the same packages as the rest of this folder.
+
+A session folder holds the raw data (`meas_MID*_<seqname>.dat`, named after the `.seq` files),
+the `.seq` files that were run in `seqs_v14/`, and, for the full analysis, the product scans
+(DICOM) in `imgs/`, including a B1 map (`tfl_b1map`) and, for `extra_checks.py`, a multi-echo
+GRE (`gre_tr100_12echoes`). Point the scripts at it with `PQ_SESSION`; outputs go to
+`<session>/analysis/`:
+
+```bash
+cd analysis
+export PQ_SESSION=/path/to/session
+
+# quick look (e.g. in a teaching session; no B1 map needed)
+python recon_pulseq.py
+python make_figure.py --quick
+
+# full analysis
+python recon_pulseq.py
+python compare_contrast.py
+python make_figure.py
+python extra_checks.py          # optional checks
+```
+
+| File | What it does |
+|---|---|
+| `recon_pulseq.py` | Reconstructs each scan: k-space line order from the `.seq` file, noise prewhitening, 2D FFT, root-sum-of-squares coil combination |
+| `compare_contrast.py` | Simulates each `.seq` file (corrected for the flip angle measured in each tube with the B1 map) and compares the measured and simulated contrast: B/G ratio of each demo relative to a PD-weighted reference scan, and all nine tubes |
+| `make_figure.py` | Measured images above their simulations, with and without receive-coil shading correction; `--quick` uses nominal flip angles and whichever scans were reconstructed |
+| `extra_checks.py` | Scanner settings and timing from the raw-data headers, repeatability and SNR between two sets, T2* against the reference T2, B1 per tube |
+| `twix_read.py`, `pq_common.py` | Raw-data reader and shared settings (`SEQ_SETTINGS`: the parameters each `.seq` was written with; add an entry for any new sequence) |
+
+Simulations are cached in `<session>/analysis/results/sim_cache` and re-run automatically if
+`TISSUES` changes. The simulation scripts are taken from the folder above `analysis/`, or from
+`PQ_BLOCH_SIMS` if set.
+
+In our tests, the four contrast demos agreed with the simulations to within 2-5% (contrast ratio
+relative to the reference scan, with the B1 correction); the remaining differences are
+consistent with the accuracy of the relaxation times, day-to-day variation of about 2%, and
+magnetisation transfer in the gel, which is not modelled.

@@ -60,9 +60,9 @@ def main(
 
     # Set system limits
     system = pp.Opts(
-        max_grad=28,
+        max_grad=25,
         grad_unit='mT/m',
-        max_slew=150,
+        max_slew=40,
         slew_unit='T/m/s',
         rf_ringdown_time=20e-6,
         rf_dead_time=100e-6,
@@ -90,8 +90,8 @@ def main(
     delta_ky = 1 / fov_y
     gx = pp.make_trapezoid(channel='x', flat_area=n_x * delta_kx, flat_time=3.2e-3, system=system)
     adc = pp.make_adc(num_samples=n_x, duration=gx.flat_time, delay=gx.rise_time, system=system)
-    gx_pre = pp.make_trapezoid(channel='x', area=-gx.area / 2, duration=1e-3, system=system)
-    gz_reph = pp.make_trapezoid(channel='z', area=-gz.area / 2, duration=1e-3, system=system)
+    gx_pre = pp.make_trapezoid(channel='x', area=-gx.area / 2, duration=1.4e-3, system=system)
+    gz_reph = pp.make_trapezoid(channel='z', area=-gz.area / 2, duration=1.4e-3, system=system)
     phase_areas = (np.arange(n_y) - n_y / 2) * delta_ky
 
     # Gradient spoiling
@@ -168,5 +168,3 @@ def main(
 
 if __name__ == '__main__':
     main(plot=True, write_seq=True, seq_filename='gre_pypulseq.seq')
-    main(plot=True, write_seq=True, seq_filename='gre_pypulseq_BH.seq', flip_angle_deg=29.5, tr=1, te=0.02, n_dummy=0)
-    main(plot=True, write_seq=True, seq_filename='gre_pypulseq_HB.seq', flip_angle_deg=90, tr=0.814, te=0.00419, n_dummy=1)

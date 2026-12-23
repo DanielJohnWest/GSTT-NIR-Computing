@@ -257,7 +257,7 @@ def plot_map(c, esp, tr, echo_no, best: dict[str, Any], current: dict[str, Any],
     ax.plot(best['tr'] * 1e3, echo_no * best['te'] * 1e3, 'wo', ms=8, label='Optimal', clip_on=False)
     n_cur = int(current['n_echo'])
     on_map = n_cur == best['n_echo']  # the map is for the optimal echo train length only
-    ax.plot(current['tr'] * 1e3, te_eff_current * 1e3, 'o', color='r', mfc='r' if on_map else 'none', mew=2, ms=8, zorder=5,
+    ax.plot(current['tr'] * 1e3, te_eff_current * 1e3, 'o', color='k', mfc='k' if on_map else 'none', mew=2, ms=8, zorder=5,
             label=f"Current ({n_cur} echo{'es' if n_cur > 1 else ''}{'' if on_map else ', not on this map'})")
     ax.tick_params(labelsize=12)
     ax.set_xscale('log')
